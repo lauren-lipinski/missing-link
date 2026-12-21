@@ -1,6 +1,38 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
+const MAX_GUESS_LENGTH = 64;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 45;
+
+// Lightweight in-memory limiter (resets on cold starts; good baseline protection)
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function getClientKey(req: NextRequest): string {
+  const token = req.cookies.get("ml_player")?.value;
+  if (token) return `t:${token.slice(0, 64)}`;
+  const forwarded = req.headers.get("x-forwarded-for");
+  const ip = forwarded ? forwarded.split(",")[0]?.trim() : "unknown";
+  return `ip:${ip}`;
+}
+
+function isRateLimited(key: string): boolean {
+  const now = Date.now();
+  const entry = rateBuckets.get(key);
+
+  if (!entry || now > entry.resetAt) {
+    rateBuckets.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+
+  entry.count += 1;
+  if (entry.count > RATE_LIMIT_MAX_REQUESTS) {
+    return true;
+  }
+
+  return false;
+}
+
 function normalize(str: string): string {
   return str
     .toLowerCase()
@@ -11,15 +43,42 @@ function normalize(str: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const puzzleId = Number(body?.puzzleId);
-    const roundNumber = Number(body?.roundNumber);
-    const reveal = Boolean(body?.reveal);
-    const guess = typeof body?.guess === "string" ? body.guess : "";
+    if (isRateLimited(getClientKey(req))) {
+      return NextResponse.json(
+        { error: "Too many requests. Please slow down." },
+        { status: 429 }
+      );
+    }
 
-    if (!puzzleId || !roundNumber) {
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
       return NextResponse.json(
         { error: "Invalid request payload." },
+        { status: 400 }
+      );
+    }
+
+    const puzzleId = Number(body.puzzleId);
+    const roundNumber = Number(body.roundNumber);
+    const reveal = body.reveal === true;
+    const rawGuess = typeof body.guess === "string" ? body.guess : "";
+
+    if (
+      !Number.isInteger(puzzleId) ||
+      puzzleId <= 0 ||
+      !Number.isInteger(roundNumber) ||
+      roundNumber < 1 ||
+      roundNumber > 5
+    ) {
+      return NextResponse.json(
+        { error: "Invalid request payload." },
+        { status: 400 }
+      );
+    }
+
+    if (!reveal && rawGuess.length > MAX_GUESS_LENGTH) {
+      return NextResponse.json(
+        { error: "Guess is too long." },
         { status: 400 }
       );
     }
@@ -47,7 +106,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const normalizedGuess = normalize(guess);
+    const normalizedGuess = normalize(rawGuess);
     const normalizedAnswer = normalize(round.answer);
     const correct =
       normalizedGuess.length > 0 && normalizedGuess === normalizedAnswer;
