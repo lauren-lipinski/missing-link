@@ -16,7 +16,7 @@ type DailyPayload = {
   completedRun: { results: boolean[]; completedAt: string } | null;
 };
 
-const ROUND_SECONDS = 25;
+const ROUND_SECONDS = 40;
 
 type Phase = "loading" | "error" | "intro" | "playing" | "roundEnd" | "summary";
 
@@ -306,11 +306,12 @@ export default function Home() {
 
   const timerPct = (timeLeft / ROUND_SECONDS) * 100;
   const timerColor =
-    timeLeft > 12
+    timeLeft > 20
       ? "bg-emerald-600"
-      : timeLeft > 6
+      : timeLeft > 10
       ? "bg-amber-500"
       : "bg-rose-600";
+
 
   const slotBase =
     "h-16 sm:h-[4.25rem] w-full rounded-2xl border px-5 flex items-center justify-center text-center text-xl sm:text-2xl font-semibold uppercase tracking-widest leading-none transition-all duration-200";
@@ -333,9 +334,9 @@ export default function Home() {
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-zinc-950">
             The Missing Link
           </h1>
-          <p className="text-sm sm:text-base text-zinc-500">
-            5 rounds. 25 seconds each. One word connects both.
-          </p>
+            <p className="text-sm sm:text-base text-zinc-500">
+              5 rounds. {ROUND_SECONDS} seconds each. One word connects both.
+            </p>
         </header>
 
         {phase === "loading" && (
