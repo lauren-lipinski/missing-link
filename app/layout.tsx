@@ -3,14 +3,24 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "The Missing Link",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://missing-link-zeta.vercel.app"
+  ),
+  title: "The Missing Link — Daily Word Chain Game",
   description:
-    "A daily 5-round word-chain game. 25 seconds per round. One word connects both.",
+    "A daily 5-round word-chain game. 40 seconds per round. One word connects both.",
   openGraph: {
     title: "The Missing Link",
     description:
-      "5 rounds. 25 seconds each. Can you find the missing link?",
+      "5 rounds. 40 seconds each. Can you find the missing link?",
     type: "website",
+    siteName: "The Missing Link",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "The Missing Link",
+    description:
+      "5 rounds. 40 seconds each. Can you find the missing link?",
   },
 };
 
