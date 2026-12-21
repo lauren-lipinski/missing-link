@@ -80,12 +80,20 @@ export default function Home() {
   } | null>(null);
   const [copiedShare, setCopiedShare] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const current = puzzle?.rounds[roundIdx];
   const totalRounds = puzzle?.rounds.length ?? 5;
   const solvedCount = results.filter(Boolean).length;
+
+  function showToast(msg: string) {
+    setToastMsg(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMsg(null), 2200);
+  }
 
   useEffect(() => {
     async function loadDaily() {
@@ -256,21 +264,44 @@ export default function Home() {
     }
   }
 
-  function handleShare() {
+  async function handleShare() {
     const grid = results.map((ok) => (ok ? "🟩" : "🟥")).join("");
     const num = puzzle?.puzzleNumber ?? 1;
     const url = typeof window !== "undefined" ? window.location.origin : "";
     const text = `The Missing Link #${num} — ${solvedCount}/${totalRounds}\n${grid}\n${url}`;
-    navigator.clipboard.writeText(text);
-    setCopiedShare(true);
-    setTimeout(() => setCopiedShare(false), 2000);
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ text });
+        showToast("Share sheet opened");
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedShare(true);
+      setTimeout(() => setCopiedShare(false), 2000);
+      showToast("Copied to clipboard");
+    } catch {
+      showToast("Couldn't copy automatically");
+    }
   }
 
-  function handleCopyLink() {
+  async function handleCopyLink() {
     const url = typeof window !== "undefined" ? window.location.origin : "";
-    navigator.clipboard.writeText(url);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+      showToast("Link copied!");
+    } catch {
+      showToast("Couldn't copy link");
+    }
   }
 
   const timerPct = (timeLeft / ROUND_SECONDS) * 100;
@@ -527,6 +558,16 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      {toastMsg && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="animate-ml-fade-up fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-full bg-zinc-900 text-white text-sm font-medium px-4 py-2.5 shadow-lg border border-zinc-800 pointer-events-none"
+        >
+          {toastMsg}
+        </div>
+      )}
     </main>
   );
 }
