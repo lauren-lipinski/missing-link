@@ -509,7 +509,7 @@ export default function Home() {
                       roundSolved ? "text-emerald-700" : "text-rose-700"
                     }`}
                   >
-                    {roundSolved ? "Got it" : "Time's up"}
+                    {roundSolved ? "Got it!" : "Time's up!"}
                   </p>
                   {revealedPhrases ? (
                     <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] border border-stone-200 px-4 py-1 text-xs sm:text-sm text-zinc-700">
