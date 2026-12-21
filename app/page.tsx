@@ -45,7 +45,7 @@ function ChainConnector({
       ? "border-emerald-500 bg-emerald-50 text-emerald-700"
       : state === "missed"
       ? "border-rose-400 bg-rose-50 text-rose-600"
-      : "border-stone-300 bg-[#FAF8F5] text-zinc-400";
+      : "border-stone-300 bg-[#FAF8F5] text-zinc-500";
 
   return (
     <div className="w-full flex flex-col items-center justify-center -my-1 relative z-10 pointer-events-none">
@@ -53,12 +53,30 @@ function ChainConnector({
       <div
         className={`h-6 w-6 rounded-full border flex items-center justify-center text-[11px] font-bold leading-none transition-colors duration-300 ${pillColor}`}
       >
-        {state === "solved" ? "✓" : state === "missed" ? "×" : "↕"}
+        {state === "solved" ? (
+          "✓"
+        ) : state === "missed" ? (
+          "×"
+        ) : (
+          <svg
+            viewBox="0 0 12 12"
+            className="h-3 w-3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M6 2v8M3.8 4.2 6 2l2.2 2.2M3.8 7.8 6 10l2.2-2.2" />
+          </svg>
+        )}
       </div>
       <div className={`w-0.5 h-2 transition-colors duration-300 ${lineColor}`} />
     </div>
   );
 }
+
 
 export default function Home() {
   const [phase, setPhase] = useState<Phase>("loading");
