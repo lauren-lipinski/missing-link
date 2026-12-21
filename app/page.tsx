@@ -9,12 +9,19 @@ type RoundData = {
   wordB: string;
 };
 
+type PlayerStats = {
+  currentStreak: number;
+  maxStreak: number;
+  totalPlayed: number;
+};
+
 type DailyPayload = {
   puzzleId: number;
   puzzleNumber: number;
   playDate: string;
   rounds: RoundData[];
   completedRun: { results: boolean[]; completedAt: string } | null;
+  stats?: PlayerStats;
 };
 
 const ROUND_SECONDS = 40;
@@ -82,6 +89,11 @@ export default function Home() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [errorMsg, setErrorMsg] = useState("");
   const [puzzle, setPuzzle] = useState<DailyPayload | null>(null);
+  const [stats, setStats] = useState<PlayerStats>({
+    currentStreak: 0,
+    maxStreak: 0,
+    totalPlayed: 0,
+  });
 
   const [roundIdx, setRoundIdx] = useState(0);
   const [timeLeft, setTimeLeft] = useState(ROUND_SECONDS);
@@ -99,6 +111,19 @@ export default function Home() {
   const [copiedShare, setCopiedShare] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Suggestion box state (queued for manual approval in Supabase)
+  const [suggestionOpen, setSuggestionOpen] = useState(false);
+  const [wordAInput, setWordAInput] = useState("");
+  const [linkWordInput, setLinkWordInput] = useState("");
+  const [wordBInput, setWordBInput] = useState("");
+  const [notesInput, setNotesInput] = useState("");
+  const [honeypot, setHoneypot] = useState("");
+  const [submittingIdea, setSubmittingIdea] = useState(false);
+  const [ideaFeedback, setIdeaFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -124,6 +149,9 @@ export default function Home() {
           return;
         }
         setPuzzle(data);
+        if (data.stats) {
+          setStats(data.stats);
+        }
         if (data.completedRun?.results) {
           setResults(data.completedRun.results);
           setPhase("summary");
@@ -260,6 +288,14 @@ export default function Home() {
     if (!puzzle) return;
 
     if (roundIdx + 1 >= totalRounds) {
+      setStats((prev) => {
+        const nextStreak = prev.currentStreak + 1;
+        return {
+          currentStreak: nextStreak,
+          maxStreak: Math.max(prev.maxStreak, nextStreak),
+          totalPlayed: prev.totalPlayed + 1,
+        };
+      });
       setPhase("summary");
       await fetch("/api/runs/complete", {
         method: "POST",
@@ -286,7 +322,9 @@ export default function Home() {
     const grid = results.map((ok) => (ok ? "🟩" : "🟥")).join("");
     const num = puzzle?.puzzleNumber ?? 1;
     const url = typeof window !== "undefined" ? window.location.origin : "";
-    const text = `The Missing Link #${num} — ${solvedCount}/${totalRounds}\n${grid}\n${url}`;
+    const streakLine =
+      stats.currentStreak >= 2 ? `\n🔥 ${stats.currentStreak}-day streak` : "";
+    const text = `The Missing Link #${num} — ${solvedCount}/${totalRounds}${streakLine}\n${grid}\n${url}`;
 
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
@@ -319,6 +357,54 @@ export default function Home() {
       showToast("Link copied!");
     } catch {
       showToast("Couldn't copy link");
+    }
+  }
+
+  async function handleSuggestionSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (submittingIdea) return;
+
+    setIdeaFeedback(null);
+    setSubmittingIdea(true);
+
+    try {
+      const res = await fetch("/api/suggestions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          wordA: wordAInput,
+          linkWord: linkWordInput,
+          wordB: wordBInput,
+          notes: notesInput,
+          website: honeypot,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        setIdeaFeedback({
+          type: "error",
+          text: data?.error || "Could not submit suggestion.",
+        });
+        return;
+      }
+
+      setWordAInput("");
+      setLinkWordInput("");
+      setWordBInput("");
+      setNotesInput("");
+      setIdeaFeedback({
+        type: "success",
+        text: "Sent for review! Thanks for the idea.",
+      });
+      showToast("Idea queued for review");
+    } catch {
+      setIdeaFeedback({
+        type: "error",
+        text: "Network error submitting suggestion.",
+      });
+    } finally {
+      setSubmittingIdea(false);
     }
   }
 
@@ -564,6 +650,14 @@ export default function Home() {
               ))}
             </div>
 
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] border border-stone-200 px-4 py-2 text-sm font-semibold text-zinc-800">
+              <span>Streak</span>
+              <span className="text-stone-300">•</span>
+              <span className="tabular-nums text-zinc-950">
+                {stats.currentStreak} {stats.currentStreak === 1 ? "day" : "days"}
+              </span>
+            </div>
+
             <div className="space-y-3">
               <button
                 onClick={handleShare}
@@ -578,6 +672,102 @@ export default function Home() {
               >
                 {copiedLink ? "Link copied!" : "Copy Game Link"}
               </button>
+            </div>
+
+            <div className="pt-2 border-t border-stone-200/80 text-left">
+              <button
+                type="button"
+                onClick={() => {
+                  setSuggestionOpen((prev) => !prev);
+                  setIdeaFeedback(null);
+                }}
+                className="w-full flex items-center justify-between text-xs font-medium text-zinc-500 hover:text-zinc-800 transition cursor-pointer py-1"
+              >
+                <span>Have any ideas to add? Pitch a word chain</span>
+                <span>{suggestionOpen ? "−" : "+"}</span>
+              </button>
+
+              {suggestionOpen && (
+                <form
+                  onSubmit={handleSuggestionSubmit}
+                  className="mt-3 rounded-2xl bg-[#FAF8F5] border border-stone-200 p-3.5 space-y-2.5"
+                >
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                    className="hidden"
+                    aria-hidden="true"
+                  />
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Top word"
+                      value={wordAInput}
+                      onChange={(e) => setWordAInput(e.target.value)}
+                      maxLength={32}
+                      required
+                      className="h-10 rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-medium uppercase tracking-wider text-zinc-900 placeholder:normal-case placeholder:tracking-normal placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Missing link"
+                      value={linkWordInput}
+                      onChange={(e) => setLinkWordInput(e.target.value)}
+                      maxLength={32}
+                      required
+                      className="h-10 rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-medium uppercase tracking-wider text-zinc-900 placeholder:normal-case placeholder:tracking-normal placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Bottom word"
+                      value={wordBInput}
+                      onChange={(e) => setWordBInput(e.target.value)}
+                      maxLength={32}
+                      required
+                      className="h-10 rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-medium uppercase tracking-wider text-zinc-900 placeholder:normal-case placeholder:tracking-normal placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
+                    />
+                  </div>
+
+                  <input
+                    type="text"
+                    placeholder="Optional note (e.g., SUN + FLOWER + POT)"
+                    value={notesInput}
+                    onChange={(e) => setNotesInput(e.target.value)}
+                    maxLength={200}
+                    className="h-10 w-full rounded-xl border border-stone-300 bg-white px-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
+                  />
+
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[11px] text-zinc-400">
+                      Reviewed manually before publishing.
+                    </span>
+                    <button
+                      type="submit"
+                      disabled={submittingIdea}
+                      className="h-9 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-60 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+                    >
+                      {submittingIdea ? "Sending..." : "Send Idea"}
+                    </button>
+                  </div>
+
+                  {ideaFeedback && (
+                    <p
+                      className={`text-xs ${
+                        ideaFeedback.type === "success"
+                          ? "text-emerald-700"
+                          : "text-rose-600"
+                      }`}
+                    >
+                      {ideaFeedback.text}
+                    </p>
+                  )}
+                </form>
+              )}
             </div>
           </div>
         )}

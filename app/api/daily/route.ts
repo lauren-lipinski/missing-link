@@ -3,12 +3,56 @@ import crypto from "crypto";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
 function getTodayDateString() {
-  // Uses server local date; swap to UTC if you prefer global midnight rollover
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function addDays(isoDate: string, delta: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() + delta);
+  return dt.toISOString().slice(0, 10);
+}
+
+function computeStats(playDates: string[], today: string) {
+  const uniqueDates = Array.from(new Set(playDates)).sort();
+  const totalPlayed = uniqueDates.length;
+
+  if (totalPlayed === 0) {
+    return { currentStreak: 0, maxStreak: 0, totalPlayed: 0 };
+  }
+
+  // Max streak across all history
+  let maxStreak = 1;
+  let running = 1;
+  for (let i = 1; i < uniqueDates.length; i++) {
+    if (uniqueDates[i] === addDays(uniqueDates[i - 1], 1)) {
+      running += 1;
+      if (running > maxStreak) maxStreak = running;
+    } else {
+      running = 1;
+    }
+  }
+
+  // Current streak (keeps active if player finished yesterday even before playing today)
+  const dateSet = new Set(uniqueDates);
+  let cursor = dateSet.has(today)
+    ? today
+    : dateSet.has(addDays(today, -1))
+    ? addDays(today, -1)
+    : null;
+
+  let currentStreak = 0;
+  while (cursor && dateSet.has(cursor)) {
+    currentStreak += 1;
+    cursor = addDays(cursor, -1);
+  }
+
+  return { currentStreak, maxStreak, totalPlayed };
 }
 
 export async function GET(req: NextRequest) {
@@ -47,6 +91,30 @@ export async function GET(req: NextRequest) {
     .eq("player_token", playerToken)
     .maybeSingle();
 
+  let stats = { currentStreak: 0, maxStreak: 0, totalPlayed: 0 };
+
+  if (!isNewToken) {
+    const { data: history } = await supabaseAdmin
+      .from("daily_runs")
+      .select("puzzle_id")
+      .eq("player_token", playerToken);
+
+    if (history && history.length > 0) {
+      const puzzleIds = history.map((h) => h.puzzle_id);
+      const { data: puzzleDates } = await supabaseAdmin
+        .from("daily_puzzles")
+        .select("play_date")
+        .in("id", puzzleIds);
+
+      if (puzzleDates && puzzleDates.length > 0) {
+        stats = computeStats(
+          puzzleDates.map((p) => p.play_date),
+          playDate
+        );
+      }
+    }
+  }
+
   const res = NextResponse.json({
     puzzleId: puzzle.id,
     puzzleNumber: puzzle.puzzle_number,
@@ -59,6 +127,7 @@ export async function GET(req: NextRequest) {
     completedRun: existingRun
       ? { results: existingRun.results, completedAt: existingRun.completed_at }
       : null,
+    stats,
   });
 
   if (isNewToken) {
