@@ -20,6 +20,46 @@ const ROUND_SECONDS = 25;
 
 type Phase = "loading" | "error" | "intro" | "playing" | "roundEnd" | "summary";
 
+function formatShortDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (!y || !m || !d) return isoDate;
+  return new Date(y, m - 1, d)
+    .toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    .toUpperCase();
+}
+
+function ChainConnector({
+  state,
+}: {
+  state: "idle" | "solved" | "missed";
+}) {
+  const lineColor =
+    state === "solved"
+      ? "bg-emerald-500"
+      : state === "missed"
+      ? "bg-rose-400"
+      : "bg-stone-300";
+
+  const pillColor =
+    state === "solved"
+      ? "border-emerald-500 bg-emerald-50 text-emerald-700"
+      : state === "missed"
+      ? "border-rose-400 bg-rose-50 text-rose-600"
+      : "border-stone-300 bg-[#FAF8F5] text-zinc-400";
+
+  return (
+    <div className="flex flex-col items-center justify-center -my-1 relative z-10 pointer-events-none">
+      <div className={`w-0.5 h-2.5 transition-colors duration-300 ${lineColor}`} />
+      <div
+        className={`h-6 w-6 rounded-full border flex items-center justify-center text-[11px] font-bold transition-colors duration-300 ${pillColor}`}
+      >
+        {state === "solved" ? "✓" : state === "missed" ? "×" : "↕"}
+      </div>
+      <div className={`w-0.5 h-2.5 transition-colors duration-300 ${lineColor}`} />
+    </div>
+  );
+}
+
 export default function Home() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [errorMsg, setErrorMsg] = useState("");
@@ -182,7 +222,7 @@ export default function Home() {
       } else {
         setInput("");
         setWrongFlash(true);
-        setTimeout(() => setWrongFlash(false), 350);
+        setTimeout(() => setWrongFlash(false), 380);
         inputRef.current?.focus();
       }
     } finally {
@@ -242,14 +282,23 @@ export default function Home() {
       : "bg-rose-600";
 
   const slotBase =
-    "h-[4.25rem] w-full rounded-2xl border px-6 flex items-center justify-center text-center text-xl sm:text-2xl font-semibold uppercase tracking-widest transition-colors";
+    "h-[4.25rem] w-full rounded-2xl border px-6 flex items-center justify-center text-center text-xl sm:text-2xl font-semibold uppercase tracking-widest transition-all duration-200";
 
   const roundSolved = Boolean(results[roundIdx]);
+  const linkState: "idle" | "solved" | "missed" =
+    phase === "roundEnd" ? (roundSolved ? "solved" : "missed") : "idle";
 
   return (
     <main className="min-h-screen bg-[#FAF8F5] text-zinc-900 flex flex-col items-center justify-center px-5 py-10">
-      <div className="w-full max-w-lg space-y-8">
-        <header className="text-center space-y-1.5">
+      <div className="w-full max-w-lg space-y-7">
+        <header className="text-center space-y-2">
+          {puzzle && (
+            <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1 text-[11px] font-semibold uppercase tracking-widest text-zinc-500 shadow-2xs">
+              <span>Daily #{puzzle.puzzleNumber}</span>
+              <span className="text-stone-300">•</span>
+              <span>{formatShortDate(puzzle.playDate)}</span>
+            </div>
+          )}
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-zinc-950">
             The Missing Link
           </h1>
@@ -274,7 +323,7 @@ export default function Home() {
         )}
 
         {phase === "intro" && puzzle && (
-          <div className="rounded-3xl bg-white border border-stone-200 shadow-xs p-8 space-y-6 text-center">
+          <div className="animate-ml-fade-up rounded-3xl bg-white border border-stone-200 shadow-xs p-8 space-y-6 text-center">
             <div className="space-y-2">
               <p className="text-base text-zinc-700 leading-relaxed">
                 Find the one word that works at the end of the top word{" "}
@@ -286,17 +335,19 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-[#FAF8F5] border border-stone-200 p-4 space-y-2">
-              <div className="text-sm font-semibold uppercase tracking-widest text-zinc-800">
+            <div className="rounded-2xl bg-[#FAF8F5] border border-stone-200 p-4 flex flex-col items-center">
+              <div className="w-full rounded-xl bg-white border border-stone-200 py-2 text-sm font-semibold uppercase tracking-widest text-zinc-800">
                 SUN
               </div>
-              <div className="rounded-xl bg-emerald-50 border border-emerald-500 py-2 text-sm font-bold uppercase tracking-widest text-emerald-800">
+              <ChainConnector state="solved" />
+              <div className="w-full rounded-xl bg-emerald-50 border border-emerald-500 py-2 text-sm font-bold uppercase tracking-widest text-emerald-800">
                 FLOWER
               </div>
-              <div className="text-sm font-semibold uppercase tracking-widest text-zinc-800">
+              <ChainConnector state="solved" />
+              <div className="w-full rounded-xl bg-white border border-stone-200 py-2 text-sm font-semibold uppercase tracking-widest text-zinc-800">
                 POT
               </div>
-              <p className="text-xs text-zinc-500 pt-1">
+              <p className="text-xs text-zinc-500 pt-3">
                 <strong>Sunflower</strong> + <strong>Flowerpot</strong>
               </p>
             </div>
@@ -311,15 +362,39 @@ export default function Home() {
         )}
 
         {(phase === "playing" || phase === "roundEnd") && current && (
-          <div className="space-y-5">
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-sm font-semibold uppercase tracking-wider text-zinc-500">
-                <span>Round {roundIdx + 1}</span>
-                <span className={timeLeft <= 6 ? "text-rose-600" : "text-zinc-900"}>
+          <div key={roundIdx} className="animate-ml-fade-up space-y-5">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  {Array.from({ length: totalRounds }).map((_, i) => {
+                    const done = i < results.length;
+                    const isCurrent = i === roundIdx && phase === "playing";
+                    return (
+                      <div
+                        key={i}
+                        className={`h-2.5 rounded-full transition-all duration-300 ${
+                          done
+                            ? results[i]
+                              ? "w-7 bg-emerald-500"
+                              : "w-7 bg-rose-500"
+                            : isCurrent
+                            ? "w-7 bg-zinc-900 animate-pulse"
+                            : "w-2.5 bg-stone-300"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+                <span
+                  className={`text-sm font-semibold tabular-nums ${
+                    timeLeft <= 6 ? "text-rose-600" : "text-zinc-900"
+                  }`}
+                >
                   {timeLeft}s
                 </span>
               </div>
-              <div className="h-2.5 w-full rounded-full bg-stone-200 overflow-hidden">
+
+              <div className="h-2 w-full rounded-full bg-stone-200 overflow-hidden">
                 <div
                   className={`h-full transition-all duration-1000 linear ${timerColor}`}
                   style={{ width: `${timerPct}%` }}
@@ -329,13 +404,13 @@ export default function Home() {
 
             <form
               onSubmit={handleSubmit}
-              className={`space-y-3.5 transition-transform ${
-                wrongFlash ? "translate-x-1.5" : ""
-              }`}
+              className={`flex flex-col ${wrongFlash ? "animate-ml-shake" : ""}`}
             >
               <div className={`${slotBase} bg-white border-stone-200 shadow-2xs text-zinc-900`}>
                 {current.wordA}
               </div>
+
+              <ChainConnector state={linkState} />
 
               <input
                 ref={inputRef}
@@ -352,12 +427,14 @@ export default function Home() {
                 disabled={phase === "roundEnd" || checking}
                 className={`${slotBase} placeholder:normal-case placeholder:tracking-normal placeholder:font-normal placeholder:text-zinc-400 focus:outline-none ${
                   phase === "roundEnd" && roundSolved
-                    ? "bg-emerald-50 border-emerald-500 text-emerald-800"
+                    ? "animate-ml-pop bg-emerald-50 border-emerald-500 text-emerald-800"
                     : phase === "roundEnd"
                     ? "bg-rose-50 border-rose-400 text-rose-800"
                     : "bg-white border-stone-300 text-zinc-900 focus:border-zinc-900"
                 }`}
               />
+
+              <ChainConnector state={linkState} />
 
               <div className={`${slotBase} bg-white border-stone-200 shadow-2xs text-zinc-900`}>
                 {current.wordB}
@@ -367,7 +444,7 @@ export default function Home() {
                 <button
                   type="submit"
                   disabled={checking}
-                  className="h-14 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-60 text-white font-semibold text-lg transition cursor-pointer"
+                  className="mt-4 h-14 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-60 text-white font-semibold text-lg transition cursor-pointer"
                 >
                   Submit
                 </button>
@@ -375,32 +452,32 @@ export default function Home() {
             </form>
 
             {phase === "roundEnd" && (
-              <div className="rounded-2xl bg-white border border-stone-200 shadow-xs p-5 text-center space-y-3.5">
-                <div className="space-y-1">
+              <div className="animate-ml-fade-up rounded-2xl bg-white border border-stone-200 shadow-xs p-5 text-center space-y-3.5">
+                <div className="space-y-2">
                   <p
                     className={`text-lg font-semibold ${
                       roundSolved ? "text-emerald-700" : "text-rose-700"
                     }`}
                   >
-                    {roundSolved ? "Got it" : "Time's up"}
+                    {roundSolved ? "Locked in" : "Time's up"}
                   </p>
                   {revealedPhrases ? (
-                    <p className="text-sm text-zinc-600">
+                    <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] border border-stone-200 px-4 py-1.5 text-sm text-zinc-700">
                       <strong className="text-zinc-950">{revealedPhrases.a}</strong>
-                      {" + "}
+                      <span className="text-stone-400">+</span>
                       <strong className="text-zinc-950">{revealedPhrases.b}</strong>
-                    </p>
+                    </div>
                   ) : (
                     revealedAnswer && (
-                      <p className="text-sm text-zinc-600">
+                      <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] border border-stone-200 px-4 py-1.5 text-sm text-zinc-700">
                         <strong className="text-zinc-950">
                           {current.wordA} {revealedAnswer}
                         </strong>
-                        {" + "}
+                        <span className="text-stone-400">+</span>
                         <strong className="text-zinc-950">
                           {revealedAnswer} {current.wordB}
                         </strong>
-                      </p>
+                      </div>
                     )
                   )}
                 </div>
@@ -416,7 +493,7 @@ export default function Home() {
         )}
 
         {phase === "summary" && (
-          <div className="rounded-3xl bg-white border border-stone-200 shadow-xs p-8 space-y-6 text-center">
+          <div className="animate-ml-fade-up rounded-3xl bg-white border border-stone-200 shadow-xs p-8 space-y-6 text-center">
             <div className="space-y-1.5">
               <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Daily Run Complete
