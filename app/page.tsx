@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, FormEvent } from "react";
+import Link from "next/link";
 
 type RoundData = {
   roundNumber: number;
@@ -76,7 +77,6 @@ function ChainConnector({
     </div>
   );
 }
-
 
 export default function Home() {
   const [phase, setPhase] = useState<Phase>("loading");
@@ -330,7 +330,6 @@ export default function Home() {
       ? "bg-amber-500"
       : "bg-rose-600";
 
-
   const slotBase =
     "h-16 sm:h-[4.25rem] w-full rounded-2xl border px-5 flex items-center justify-center text-center text-xl sm:text-2xl font-semibold uppercase tracking-widest leading-none transition-all duration-200";
 
@@ -352,9 +351,9 @@ export default function Home() {
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-zinc-950">
             The Missing Link
           </h1>
-            <p className="text-sm sm:text-base text-zinc-500">
-              5 rounds. {ROUND_SECONDS} seconds each. One word connects both.
-            </p>
+          <p className="text-sm sm:text-base text-zinc-500">
+            5 rounds. {ROUND_SECONDS} seconds each. One word connects both.
+          </p>
         </header>
 
         {phase === "loading" && (
@@ -364,11 +363,17 @@ export default function Home() {
         )}
 
         {phase === "error" && (
-          <div className="rounded-3xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-8 text-center space-y-2">
-            <p className="font-semibold text-rose-700">{errorMsg}</p>
+          <div className="rounded-3xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-8 text-center space-y-4">
+            <p className="font-semibold text-zinc-900">{errorMsg}</p>
             <p className="text-sm text-zinc-500">
-              Make sure today&apos;s date exists in <code>daily_puzzles</code> and restart your dev server if you just updated <code>.env.local</code>.
+              Give it a moment and try again.
             </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="h-11 px-6 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-medium text-sm transition cursor-pointer"
+            >
+              Retry
+            </button>
           </div>
         )}
 
@@ -577,6 +582,20 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      <footer className="relative z-10 mt-6 flex items-center justify-center gap-4 text-xs text-zinc-400">
+        <Link href="/privacy" className="hover:text-zinc-700 transition">
+          Privacy
+        </Link>
+        <span>•</span>
+        <Link href="/terms" className="hover:text-zinc-700 transition">
+          Terms
+        </Link>
+        <span>•</span>
+        <a href="mailto:hello@yourdomain.com" className="hover:text-zinc-700 transition">
+          Contact
+        </a>
+      </footer>
 
       {toastMsg && (
         <div
