@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 
     const { data: round, error } = await supabaseAdmin
       .from("puzzle_rounds")
-      .select("answer")
+      .select("answer, phrase_a, phrase_b")
       .eq("puzzle_id", puzzleId)
       .eq("round_number", roundNumber)
       .single();
@@ -42,6 +42,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         correct: false,
         answer: round.answer,
+        phraseA: round.phrase_a ?? null,
+        phraseB: round.phrase_b ?? null,
       });
     }
 
@@ -52,7 +54,13 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       correct,
-      ...(correct ? { answer: round.answer } : {}),
+      ...(correct
+        ? {
+            answer: round.answer,
+            phraseA: round.phrase_a ?? null,
+            phraseB: round.phrase_b ?? null,
+          }
+        : {}),
     });
   } catch {
     return NextResponse.json(

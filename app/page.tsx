@@ -34,6 +34,10 @@ export default function Home() {
   const [results, setResults] = useState<boolean[]>([]);
   const [lastSolvedWord, setLastSolvedWord] = useState("");
   const [revealedAnswer, setRevealedAnswer] = useState("");
+  const [revealedPhrases, setRevealedPhrases] = useState<{
+    a: string;
+    b: string;
+  } | null>(null);
   const [copiedShare, setCopiedShare] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -106,6 +110,7 @@ export default function Home() {
     setInput("");
     setLastSolvedWord("");
     setRevealedAnswer("");
+    setRevealedPhrases(null);
     setWrongFlash(false);
     setPhase("playing");
     setTimeout(() => inputRef.current?.focus(), 50);
@@ -115,6 +120,7 @@ export default function Home() {
     if (!puzzle || !current || phase !== "playing") return;
 
     let answer = "";
+    let phrases: { a: string; b: string } | null = null;
     try {
       const res = await fetch("/api/rounds/check", {
         method: "POST",
@@ -129,12 +135,16 @@ export default function Home() {
       if (typeof data?.answer === "string") {
         answer = data.answer;
       }
+      if (typeof data?.phraseA === "string" && typeof data?.phraseB === "string") {
+        phrases = { a: data.phraseA, b: data.phraseB };
+      }
     } catch {
       // Ignore network hiccup on reveal
     }
 
     setLastSolvedWord("");
     setRevealedAnswer(answer);
+    setRevealedPhrases(phrases);
     setResults((prev) => [...prev, false]);
     setPhase("roundEnd");
   }
@@ -162,6 +172,11 @@ export default function Home() {
         const canonical = typeof data?.answer === "string" ? data.answer : guess;
         setLastSolvedWord(canonical);
         setRevealedAnswer(canonical);
+        if (typeof data?.phraseA === "string" && typeof data?.phraseB === "string") {
+          setRevealedPhrases({ a: data.phraseA, b: data.phraseB });
+        } else {
+          setRevealedPhrases(null);
+        }
         setResults((prev) => [...prev, true]);
         setPhase("roundEnd");
       } else {
@@ -194,6 +209,7 @@ export default function Home() {
       setInput("");
       setLastSolvedWord("");
       setRevealedAnswer("");
+      setRevealedPhrases(null);
       setWrongFlash(false);
       setPhase("playing");
       setTimeout(() => inputRef.current?.focus(), 50);
@@ -368,12 +384,24 @@ export default function Home() {
                   >
                     {roundSolved ? "Got it" : "Time's up"}
                   </p>
-                  {revealedAnswer && (
+                  {revealedPhrases ? (
                     <p className="text-sm text-zinc-600">
-                      {current.wordA}{" "}
-                      <strong className="text-zinc-950">{revealedAnswer}</strong>{" "}
-                      {current.wordB}
+                      <strong className="text-zinc-950">{revealedPhrases.a}</strong>
+                      {" + "}
+                      <strong className="text-zinc-950">{revealedPhrases.b}</strong>
                     </p>
+                  ) : (
+                    revealedAnswer && (
+                      <p className="text-sm text-zinc-600">
+                        <strong className="text-zinc-950">
+                          {current.wordA} {revealedAnswer}
+                        </strong>
+                        {" + "}
+                        <strong className="text-zinc-950">
+                          {revealedAnswer} {current.wordB}
+                        </strong>
+                      </p>
+                    )
                   )}
                 </div>
                 <button
