@@ -48,14 +48,14 @@ function ChainConnector({
       : "border-stone-300 bg-[#FAF8F5] text-zinc-400";
 
   return (
-    <div className="flex flex-col items-center justify-center -my-1 relative z-10 pointer-events-none">
-      <div className={`w-0.5 h-2.5 transition-colors duration-300 ${lineColor}`} />
+    <div className="w-full flex flex-col items-center justify-center -my-1 relative z-10 pointer-events-none">
+      <div className={`w-0.5 h-2 transition-colors duration-300 ${lineColor}`} />
       <div
-        className={`h-6 w-6 rounded-full border flex items-center justify-center text-[11px] font-bold transition-colors duration-300 ${pillColor}`}
+        className={`h-6 w-6 rounded-full border flex items-center justify-center text-[11px] font-bold leading-none transition-colors duration-300 ${pillColor}`}
       >
         {state === "solved" ? "✓" : state === "missed" ? "×" : "↕"}
       </div>
-      <div className={`w-0.5 h-2.5 transition-colors duration-300 ${lineColor}`} />
+      <div className={`w-0.5 h-2 transition-colors duration-300 ${lineColor}`} />
     </div>
   );
 }
@@ -282,16 +282,16 @@ export default function Home() {
       : "bg-rose-600";
 
   const slotBase =
-    "h-[4.25rem] w-full rounded-2xl border px-6 flex items-center justify-center text-center text-xl sm:text-2xl font-semibold uppercase tracking-widest transition-all duration-200";
+    "h-16 sm:h-[4.25rem] w-full rounded-2xl border px-5 flex items-center justify-center text-center text-xl sm:text-2xl font-semibold uppercase tracking-widest leading-none transition-all duration-200";
 
   const roundSolved = Boolean(results[roundIdx]);
   const linkState: "idle" | "solved" | "missed" =
     phase === "roundEnd" ? (roundSolved ? "solved" : "missed") : "idle";
 
   return (
-    <main className="ml-kirlian-bg min-h-screen text-zinc-900 flex flex-col items-center justify-center px-5 py-10">
-      <div className="relative z-10 w-full max-w-lg space-y-7">
-        <header className="text-center space-y-2">
+    <main className="ml-kirlian-bg min-h-dvh text-zinc-900 flex flex-col items-center justify-center px-4 sm:px-5 py-5 sm:py-10">
+      <div className="relative z-10 w-full max-w-lg space-y-4 sm:space-y-6">
+        <header className="text-center space-y-1.5">
           {puzzle && (
             <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white/90 backdrop-blur-xs px-3.5 py-1 text-[11px] font-semibold uppercase tracking-widest text-zinc-500 shadow-2xs">
               <span>Daily #{puzzle.puzzleNumber}</span>
@@ -299,10 +299,10 @@ export default function Home() {
               <span>{formatShortDate(puzzle.playDate)}</span>
             </div>
           )}
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-zinc-950">
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-zinc-950">
             The Missing Link
           </h1>
-          <p className="text-base text-zinc-500">
+          <p className="text-sm sm:text-base text-zinc-500">
             5 rounds. 25 seconds each. One word connects both.
           </p>
         </header>
@@ -323,7 +323,7 @@ export default function Home() {
         )}
 
         {phase === "intro" && puzzle && (
-          <div className="animate-ml-fade-up rounded-3xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-8 space-y-6 text-center">
+          <div className="animate-ml-fade-up rounded-3xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-6 sm:p-8 space-y-5 text-center">
             <div className="space-y-2">
               <p className="text-base text-zinc-700 leading-relaxed">
                 Find the one word that works at the end of the top word{" "}
@@ -354,7 +354,7 @@ export default function Home() {
 
             <button
               onClick={startGame}
-              className="h-14 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-lg transition cursor-pointer"
+              className="h-13 sm:h-14 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-lg transition cursor-pointer"
             >
               Start Daily Run
             </button>
@@ -362,8 +362,8 @@ export default function Home() {
         )}
 
         {(phase === "playing" || phase === "roundEnd") && current && (
-          <div key={roundIdx} className="animate-ml-fade-up space-y-5">
-            <div className="space-y-3">
+          <div key={roundIdx} className="animate-ml-fade-up space-y-3.5 sm:space-y-4">
+            <div className="space-y-2">
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
                   {Array.from({ length: totalRounds }).map((_, i) => {
@@ -412,27 +412,27 @@ export default function Home() {
 
               <ChainConnector state={linkState} />
 
-              <input
-                ref={inputRef}
-                type="text"
-                placeholder="Missing link..."
-                value={
-                  phase === "roundEnd"
-                    ? roundSolved
-                      ? lastSolvedWord
-                      : revealedAnswer || "Time's up"
-                    : input
-                }
-                onChange={(e) => setInput(e.target.value)}
-                disabled={phase === "roundEnd" || checking}
-                className={`${slotBase} placeholder:normal-case placeholder:tracking-normal placeholder:font-normal placeholder:text-zinc-400 focus:outline-none ${
-                  phase === "roundEnd" && roundSolved
-                    ? "animate-ml-pop bg-emerald-50 border-emerald-500 text-emerald-800"
-                    : phase === "roundEnd"
-                    ? "bg-rose-50 border-rose-400 text-rose-800"
-                    : "bg-white/95 border-stone-300 text-zinc-900 focus:border-zinc-900"
-                }`}
-              />
+              {phase === "roundEnd" ? (
+                <div
+                  className={`${slotBase} ${
+                    roundSolved
+                      ? "animate-ml-pop bg-emerald-50 border-emerald-500 text-emerald-800"
+                      : "bg-rose-50 border-rose-400 text-rose-800"
+                  }`}
+                >
+                  {roundSolved ? lastSolvedWord : revealedAnswer || "Time's up"}
+                </div>
+              ) : (
+                <input
+                  ref={inputRef}
+                  type="text"
+                  placeholder="Missing link..."
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  disabled={checking}
+                  className={`${slotBase} placeholder:normal-case placeholder:tracking-normal placeholder:font-normal placeholder:text-zinc-400 focus:outline-none bg-white/95 border-stone-300 text-zinc-900 focus:border-zinc-900`}
+                />
+              )}
 
               <ChainConnector state={linkState} />
 
@@ -444,7 +444,7 @@ export default function Home() {
                 <button
                   type="submit"
                   disabled={checking}
-                  className="mt-4 h-14 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-60 text-white font-semibold text-lg transition cursor-pointer"
+                  className="mt-3.5 h-13 sm:h-14 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-60 text-white font-semibold text-lg transition cursor-pointer"
                 >
                   Submit
                 </button>
@@ -452,24 +452,24 @@ export default function Home() {
             </form>
 
             {phase === "roundEnd" && (
-              <div className="animate-ml-fade-up rounded-2xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-5 text-center space-y-3.5">
-                <div className="space-y-2">
+              <div className="animate-ml-fade-up rounded-2xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-4 sm:p-5 text-center space-y-3">
+                <div className="space-y-1.5">
                   <p
-                    className={`text-lg font-semibold ${
+                    className={`text-base sm:text-lg font-semibold ${
                       roundSolved ? "text-emerald-700" : "text-rose-700"
                     }`}
                   >
                     {roundSolved ? "Got it" : "Time's up"}
                   </p>
                   {revealedPhrases ? (
-                    <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] border border-stone-200 px-4 py-1.5 text-sm text-zinc-700">
+                    <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] border border-stone-200 px-4 py-1 text-xs sm:text-sm text-zinc-700">
                       <strong className="text-zinc-950">{revealedPhrases.a}</strong>
                       <span className="text-stone-400">+</span>
                       <strong className="text-zinc-950">{revealedPhrases.b}</strong>
                     </div>
                   ) : (
                     revealedAnswer && (
-                      <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] border border-stone-200 px-4 py-1.5 text-sm text-zinc-700">
+                      <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] border border-stone-200 px-4 py-1 text-xs sm:text-sm text-zinc-700">
                         <strong className="text-zinc-950">
                           {current.wordA} {revealedAnswer}
                         </strong>
@@ -483,7 +483,7 @@ export default function Home() {
                 </div>
                 <button
                   onClick={nextRound}
-                  className="h-13 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-base transition cursor-pointer"
+                  className="h-12 sm:h-13 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-base transition cursor-pointer"
                 >
                   {roundIdx + 1 >= totalRounds ? "See Results" : "Next Round →"}
                 </button>
@@ -493,7 +493,7 @@ export default function Home() {
         )}
 
         {phase === "summary" && (
-          <div className="animate-ml-fade-up rounded-3xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-8 space-y-6 text-center">
+          <div className="animate-ml-fade-up rounded-3xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-6 sm:p-8 space-y-6 text-center">
             <div className="space-y-1.5">
               <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Daily Run Complete
@@ -512,7 +512,7 @@ export default function Home() {
             <div className="space-y-3">
               <button
                 onClick={handleShare}
-                className="h-14 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-lg transition cursor-pointer"
+                className="h-13 sm:h-14 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-lg transition cursor-pointer"
               >
                 {copiedShare ? "Copied score + link!" : "Share Result"}
               </button>
