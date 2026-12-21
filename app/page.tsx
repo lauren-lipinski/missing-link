@@ -33,7 +33,9 @@ export default function Home() {
   const [wrongFlash, setWrongFlash] = useState(false);
   const [results, setResults] = useState<boolean[]>([]);
   const [lastSolvedWord, setLastSolvedWord] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [revealedAnswer, setRevealedAnswer] = useState("");
+  const [copiedShare, setCopiedShare] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -70,7 +72,7 @@ export default function Home() {
     if (phase !== "playing") return;
 
     if (timeLeft <= 0) {
-      finishRound(false, "");
+      handleTimeout();
       return;
     }
 
@@ -79,6 +81,7 @@ export default function Home() {
     }, 1000);
 
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, timeLeft]);
 
   useEffect(() => {
@@ -94,7 +97,7 @@ export default function Home() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, roundIdx, puzzle]);
+  }, [phase, roundIdx, puzzle, results]);
 
   function startGame() {
     setRoundIdx(0);
@@ -102,14 +105,37 @@ export default function Home() {
     setTimeLeft(ROUND_SECONDS);
     setInput("");
     setLastSolvedWord("");
+    setRevealedAnswer("");
     setWrongFlash(false);
     setPhase("playing");
     setTimeout(() => inputRef.current?.focus(), 50);
   }
 
-  function finishRound(solved: boolean, matchedWord: string) {
-    setLastSolvedWord(matchedWord);
-    setResults((prev) => [...prev, solved]);
+  async function handleTimeout() {
+    if (!puzzle || !current || phase !== "playing") return;
+
+    let answer = "";
+    try {
+      const res = await fetch("/api/rounds/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          puzzleId: puzzle.puzzleId,
+          roundNumber: current.roundNumber,
+          reveal: true,
+        }),
+      });
+      const data = await res.json();
+      if (typeof data?.answer === "string") {
+        answer = data.answer;
+      }
+    } catch {
+      // Ignore network hiccup on reveal
+    }
+
+    setLastSolvedWord("");
+    setRevealedAnswer(answer);
+    setResults((prev) => [...prev, false]);
     setPhase("roundEnd");
   }
 
@@ -133,7 +159,11 @@ export default function Home() {
       const data = await res.json();
 
       if (data?.correct) {
-        finishRound(true, guess);
+        const canonical = typeof data?.answer === "string" ? data.answer : guess;
+        setLastSolvedWord(canonical);
+        setRevealedAnswer(canonical);
+        setResults((prev) => [...prev, true]);
+        setPhase("roundEnd");
       } else {
         setInput("");
         setWrongFlash(true);
@@ -163,6 +193,7 @@ export default function Home() {
       setTimeLeft(ROUND_SECONDS);
       setInput("");
       setLastSolvedWord("");
+      setRevealedAnswer("");
       setWrongFlash(false);
       setPhase("playing");
       setTimeout(() => inputRef.current?.focus(), 50);
@@ -172,10 +203,18 @@ export default function Home() {
   function handleShare() {
     const grid = results.map((ok) => (ok ? "🟩" : "🟥")).join("");
     const num = puzzle?.puzzleNumber ?? 1;
-    const text = `The Missing Link #${num} — ${solvedCount}/${totalRounds}\n${grid}`;
+    const url = typeof window !== "undefined" ? window.location.origin : "";
+    const text = `The Missing Link #${num} — ${solvedCount}/${totalRounds}\n${grid}\n${url}`;
     navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopiedShare(true);
+    setTimeout(() => setCopiedShare(false), 2000);
+  }
+
+  function handleCopyLink() {
+    const url = typeof window !== "undefined" ? window.location.origin : "";
+    navigator.clipboard.writeText(url);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
   }
 
   const timerPct = (timeLeft / ROUND_SECONDS) * 100;
@@ -188,6 +227,8 @@ export default function Home() {
 
   const slotBase =
     "h-[4.25rem] w-full rounded-2xl border px-6 flex items-center justify-center text-center text-xl sm:text-2xl font-semibold uppercase tracking-widest transition-colors";
+
+  const roundSolved = Boolean(results[roundIdx]);
 
   return (
     <main className="min-h-screen bg-[#FAF8F5] text-zinc-900 flex flex-col items-center justify-center px-5 py-10">
@@ -285,14 +326,16 @@ export default function Home() {
                 type="text"
                 placeholder="Missing link..."
                 value={
-                  phase === "roundEnd" && results[roundIdx]
-                    ? lastSolvedWord
+                  phase === "roundEnd"
+                    ? roundSolved
+                      ? lastSolvedWord
+                      : revealedAnswer || "Time's up"
                     : input
                 }
                 onChange={(e) => setInput(e.target.value)}
                 disabled={phase === "roundEnd" || checking}
                 className={`${slotBase} placeholder:normal-case placeholder:tracking-normal placeholder:font-normal placeholder:text-zinc-400 focus:outline-none ${
-                  phase === "roundEnd" && results[roundIdx]
+                  phase === "roundEnd" && roundSolved
                     ? "bg-emerald-50 border-emerald-500 text-emerald-800"
                     : phase === "roundEnd"
                     ? "bg-rose-50 border-rose-400 text-rose-800"
@@ -317,20 +360,28 @@ export default function Home() {
 
             {phase === "roundEnd" && (
               <div className="rounded-2xl bg-white border border-stone-200 shadow-xs p-5 text-center space-y-3.5">
-                <p
-                  className={`text-lg font-semibold ${
-                    results[roundIdx] ? "text-emerald-700" : "text-rose-700"
-                  }`}
-                >
-                  {results[roundIdx] ? "Got it" : "Time's up"}
-                </p>
+                <div className="space-y-1">
+                  <p
+                    className={`text-lg font-semibold ${
+                      roundSolved ? "text-emerald-700" : "text-rose-700"
+                    }`}
+                  >
+                    {roundSolved ? "Got it" : "Time's up"}
+                  </p>
+                  {revealedAnswer && (
+                    <p className="text-sm text-zinc-600">
+                      {current.wordA}{" "}
+                      <strong className="text-zinc-950">{revealedAnswer}</strong>{" "}
+                      {current.wordB}
+                    </p>
+                  )}
+                </div>
                 <button
                   onClick={nextRound}
                   className="h-13 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-base transition cursor-pointer"
                 >
                   {roundIdx + 1 >= totalRounds ? "See Results" : "Next Round →"}
                 </button>
-                <p className="text-xs text-zinc-400">Press Enter to continue</p>
               </div>
             )}
           </div>
@@ -353,12 +404,21 @@ export default function Home() {
               ))}
             </div>
 
-            <button
-              onClick={handleShare}
-              className="h-14 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-lg transition cursor-pointer"
-            >
-              {copied ? "Copied to clipboard!" : "Share Result"}
-            </button>
+            <div className="space-y-3">
+              <button
+                onClick={handleShare}
+                className="h-14 w-full rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-lg transition cursor-pointer"
+              >
+                {copiedShare ? "Copied score + link!" : "Share Result"}
+              </button>
+
+              <button
+                onClick={handleCopyLink}
+                className="h-12 w-full rounded-2xl bg-stone-100 hover:bg-stone-200 text-zinc-800 font-medium text-base transition cursor-pointer"
+              >
+                {copiedLink ? "Link copied!" : "Copy Game Link"}
+              </button>
+            </div>
           </div>
         )}
       </div>
