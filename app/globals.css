@@ -19,6 +19,28 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes ml-kirlian-drift {
+  0%, 100% {
+    transform: translate3d(-4%, -2%, 0) scale(1) rotate(0deg);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.08) rotate(3deg);
+    opacity: 0.95;
+  }
+}
+
+@keyframes ml-kirlian-pulse {
+  0%, 100% {
+    transform: translate3d(3%, -3%, 0) scale(0.98);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(-3%, 4%, 0) scale(1.1);
+    opacity: 0.82;
+  }
+}
+
 .animate-ml-shake {
   animation: ml-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
@@ -29,4 +51,50 @@
 
 .animate-ml-fade-up {
   animation: ml-fade-up 0.28s ease-out both;
+}
+
+.ml-kirlian-bg {
+  position: relative;
+  overflow: hidden;
+  background-color: #f6f3ee;
+}
+
+.ml-kirlian-bg::before,
+.ml-kirlian-bg::after {
+  content: "";
+  position: fixed;
+  inset: -22%;
+  pointer-events: none;
+  z-index: 0;
+  filter: blur(56px) saturate(1.25);
+  will-change: transform, opacity;
+}
+
+.ml-kirlian-bg::before {
+  background:
+    radial-gradient(circle at 22% 24%, rgba(56, 189, 248, 0.22), transparent 44%),
+    radial-gradient(circle at 78% 28%, rgba(167, 139, 250, 0.2), transparent 46%),
+    radial-gradient(circle at 52% 82%, rgba(52, 211, 153, 0.18), transparent 48%);
+  animation: ml-kirlian-drift 18s ease-in-out infinite;
+}
+
+.ml-kirlian-bg::after {
+  background:
+    conic-gradient(
+      from 120deg at 50% 45%,
+      rgba(99, 102, 241, 0.09),
+      rgba(34, 211, 238, 0.14),
+      rgba(244, 114, 182, 0.1),
+      rgba(52, 211, 153, 0.12),
+      rgba(99, 102, 241, 0.09)
+    );
+  mix-blend-mode: multiply;
+  animation: ml-kirlian-pulse 24s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-kirlian-bg::before,
+  .ml-kirlian-bg::after {
+    animation: none;
+  }
 }

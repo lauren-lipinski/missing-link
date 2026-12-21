@@ -289,11 +289,11 @@ export default function Home() {
     phase === "roundEnd" ? (roundSolved ? "solved" : "missed") : "idle";
 
   return (
-    <main className="min-h-screen bg-[#FAF8F5] text-zinc-900 flex flex-col items-center justify-center px-5 py-10">
-      <div className="w-full max-w-lg space-y-7">
+    <main className="ml-kirlian-bg min-h-screen text-zinc-900 flex flex-col items-center justify-center px-5 py-10">
+      <div className="relative z-10 w-full max-w-lg space-y-7">
         <header className="text-center space-y-2">
           {puzzle && (
-            <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1 text-[11px] font-semibold uppercase tracking-widest text-zinc-500 shadow-2xs">
+            <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white/90 backdrop-blur-xs px-3.5 py-1 text-[11px] font-semibold uppercase tracking-widest text-zinc-500 shadow-2xs">
               <span>Daily #{puzzle.puzzleNumber}</span>
               <span className="text-stone-300">•</span>
               <span>{formatShortDate(puzzle.playDate)}</span>
@@ -308,13 +308,13 @@ export default function Home() {
         </header>
 
         {phase === "loading" && (
-          <div className="rounded-3xl bg-white border border-stone-200 shadow-xs p-8 text-center text-zinc-500">
+          <div className="rounded-3xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-8 text-center text-zinc-500">
             Loading today&apos;s puzzle...
           </div>
         )}
 
         {phase === "error" && (
-          <div className="rounded-3xl bg-white border border-stone-200 shadow-xs p-8 text-center space-y-2">
+          <div className="rounded-3xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-8 text-center space-y-2">
             <p className="font-semibold text-rose-700">{errorMsg}</p>
             <p className="text-sm text-zinc-500">
               Make sure today&apos;s date exists in <code>daily_puzzles</code> and restart your dev server if you just updated <code>.env.local</code>.
@@ -323,7 +323,7 @@ export default function Home() {
         )}
 
         {phase === "intro" && puzzle && (
-          <div className="animate-ml-fade-up rounded-3xl bg-white border border-stone-200 shadow-xs p-8 space-y-6 text-center">
+          <div className="animate-ml-fade-up rounded-3xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-8 space-y-6 text-center">
             <div className="space-y-2">
               <p className="text-base text-zinc-700 leading-relaxed">
                 Find the one word that works at the end of the top word{" "}
@@ -394,7 +394,7 @@ export default function Home() {
                 </span>
               </div>
 
-              <div className="h-2 w-full rounded-full bg-stone-200 overflow-hidden">
+              <div className="h-2 w-full rounded-full bg-stone-200/90 overflow-hidden">
                 <div
                   className={`h-full transition-all duration-1000 linear ${timerColor}`}
                   style={{ width: `${timerPct}%` }}
@@ -406,7 +406,7 @@ export default function Home() {
               onSubmit={handleSubmit}
               className={`flex flex-col ${wrongFlash ? "animate-ml-shake" : ""}`}
             >
-              <div className={`${slotBase} bg-white border-stone-200 shadow-2xs text-zinc-900`}>
+              <div className={`${slotBase} bg-white/95 border-stone-200 shadow-2xs text-zinc-900`}>
                 {current.wordA}
               </div>
 
@@ -430,13 +430,13 @@ export default function Home() {
                     ? "animate-ml-pop bg-emerald-50 border-emerald-500 text-emerald-800"
                     : phase === "roundEnd"
                     ? "bg-rose-50 border-rose-400 text-rose-800"
-                    : "bg-white border-stone-300 text-zinc-900 focus:border-zinc-900"
+                    : "bg-white/95 border-stone-300 text-zinc-900 focus:border-zinc-900"
                 }`}
               />
 
               <ChainConnector state={linkState} />
 
-              <div className={`${slotBase} bg-white border-stone-200 shadow-2xs text-zinc-900`}>
+              <div className={`${slotBase} bg-white/95 border-stone-200 shadow-2xs text-zinc-900`}>
                 {current.wordB}
               </div>
 
@@ -452,14 +452,14 @@ export default function Home() {
             </form>
 
             {phase === "roundEnd" && (
-              <div className="animate-ml-fade-up rounded-2xl bg-white border border-stone-200 shadow-xs p-5 text-center space-y-3.5">
+              <div className="animate-ml-fade-up rounded-2xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-5 text-center space-y-3.5">
                 <div className="space-y-2">
                   <p
                     className={`text-lg font-semibold ${
                       roundSolved ? "text-emerald-700" : "text-rose-700"
                     }`}
                   >
-                    {roundSolved ? "Locked in" : "Time's up"}
+                    {roundSolved ? "Got it" : "Time's up"}
                   </p>
                   {revealedPhrases ? (
                     <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF8F5] border border-stone-200 px-4 py-1.5 text-sm text-zinc-700">
@@ -493,7 +493,7 @@ export default function Home() {
         )}
 
         {phase === "summary" && (
-          <div className="animate-ml-fade-up rounded-3xl bg-white border border-stone-200 shadow-xs p-8 space-y-6 text-center">
+          <div className="animate-ml-fade-up rounded-3xl bg-white/95 backdrop-blur-xs border border-stone-200 shadow-xs p-8 space-y-6 text-center">
             <div className="space-y-1.5">
               <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Daily Run Complete
