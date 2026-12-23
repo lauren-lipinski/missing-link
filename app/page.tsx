@@ -15,6 +15,14 @@ type PlayerStats = {
   totalPlayed: number;
 };
 
+type RoundReview = {
+  roundNumber: number;
+  wordA: string;
+  answer: string;
+  wordB: string;
+  percentCorrect: number;
+};
+
 type DailyPayload = {
   puzzleId: number;
   puzzleNumber: number;
@@ -22,6 +30,7 @@ type DailyPayload = {
   rounds: RoundData[];
   completedRun: { results: boolean[]; completedAt: string } | null;
   stats?: PlayerStats;
+  review?: RoundReview[] | null;
 };
 
 const ROUND_SECONDS = 40;
@@ -94,6 +103,7 @@ export default function Home() {
     maxStreak: 0,
     totalPlayed: 0,
   });
+  const [review, setReview] = useState<RoundReview[] | null>(null);
 
   const [roundIdx, setRoundIdx] = useState(0);
   const [timeLeft, setTimeLeft] = useState(ROUND_SECONDS);
@@ -152,6 +162,9 @@ export default function Home() {
         if (data.stats) {
           setStats(data.stats);
         }
+        if (Array.isArray(data.review)) {
+          setReview(data.review);
+        }
         if (data.completedRun?.results) {
           setResults(data.completedRun.results);
           setPhase("summary");
@@ -206,6 +219,7 @@ export default function Home() {
     setRevealedAnswer("");
     setRevealedPhrases(null);
     setWrongFlash(false);
+    setReview(null);
     setPhase("playing");
     setTimeout(() => inputRef.current?.focus(), 50);
   }
@@ -305,6 +319,17 @@ export default function Home() {
           results,
         }),
       }).catch(() => {});
+
+      // Refresh daily payload so answers + % solved appear immediately
+      try {
+        const refreshRes = await fetch("/api/daily", { cache: "no-store" });
+        const refreshData = await refreshRes.json();
+        if (Array.isArray(refreshData?.review)) {
+          setReview(refreshData.review);
+        }
+      } catch {
+        // Ignore refresh hiccup
+      }
     } else {
       setRoundIdx((i) => i + 1);
       setTimeLeft(ROUND_SECONDS);
@@ -673,6 +698,61 @@ export default function Home() {
                 {copiedLink ? "Link copied!" : "Copy Game Link"}
               </button>
             </div>
+
+            {review && review.length > 0 && (
+              <div className="pt-4 border-t border-stone-200/80 text-left space-y-2.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  <span>Today&apos;s Answers</span>
+                  <span>{review.length} rounds</span>
+                </div>
+                <div className="space-y-2">
+                  {review.map((item, i) => {
+                    const ok = Boolean(results[i]);
+                    return (
+                      <div
+                        key={item.roundNumber}
+                        className="rounded-2xl bg-[#FAF8F5] border border-stone-200 px-3.5 py-2.5 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                                ok
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : "bg-rose-100 text-rose-600"
+                              }`}
+                            >
+                              {ok ? "✓" : "×"}
+                            </span>
+                            <span className="truncate font-medium text-zinc-800">
+                              <span className="text-zinc-400 mr-1.5">
+                                {item.roundNumber}.
+                              </span>
+                              {item.wordA}{" "}
+                              <strong className="text-zinc-950 uppercase tracking-wide">
+                                {item.answer}
+                              </strong>{" "}
+                              {item.wordB}
+                            </span>
+                          </div>
+                          <span className="shrink-0 text-[11px] font-semibold tabular-nums text-zinc-500">
+                            {item.percentCorrect}% solved
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-stone-200/80 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              ok ? "bg-emerald-500" : "bg-stone-400"
+                            }`}
+                            style={{ width: `${item.percentCorrect}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="pt-2 border-t border-stone-200/80 text-left">
               <button

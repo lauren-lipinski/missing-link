@@ -26,7 +26,6 @@ function computeStats(playDates: string[], today: string) {
     return { currentStreak: 0, maxStreak: 0, totalPlayed: 0 };
   }
 
-  // Max streak across all history
   let maxStreak = 1;
   let running = 1;
   for (let i = 1; i < uniqueDates.length; i++) {
@@ -38,7 +37,6 @@ function computeStats(playDates: string[], today: string) {
     }
   }
 
-  // Current streak (keeps active if player finished yesterday even before playing today)
   const dateSet = new Set(uniqueDates);
   let cursor = dateSet.has(today)
     ? today
@@ -74,9 +72,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "No puzzle for this date" }, { status: 404 });
   }
 
+  // Note: swap `answer` to whatever your answer column is named in `puzzle_rounds` if different
   const { data: rounds, error: roundsError } = await supabaseAdmin
     .from("puzzle_rounds")
-    .select("round_number, word_a, word_b")
+    .select("round_number, word_a, word_b, answer")
     .eq("puzzle_id", puzzle.id)
     .order("round_number", { ascending: true });
 
@@ -115,6 +114,45 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // Only reveal answers + global solve % after this player has finished the puzzle
+  let review:
+    | {
+        roundNumber: number;
+        wordA: string;
+        answer: string;
+        wordB: string;
+        percentCorrect: number;
+      }[]
+    | null = null;
+
+  if (existingRun) {
+    const { data: allRuns } = await supabaseAdmin
+      .from("daily_runs")
+      .select("results")
+      .eq("puzzle_id", puzzle.id);
+
+    const totalRuns = allRuns?.length ?? 0;
+
+    review = rounds.map((r, idx) => {
+      let correctCount = 0;
+      if (allRuns && totalRuns > 0) {
+        for (const run of allRuns) {
+          if (Array.isArray(run.results) && run.results[idx] === true) {
+            correctCount += 1;
+          }
+        }
+      }
+      return {
+        roundNumber: r.round_number,
+        wordA: r.word_a,
+        answer: r.answer,
+        wordB: r.word_b,
+        percentCorrect:
+          totalRuns > 0 ? Math.round((correctCount / totalRuns) * 100) : 0,
+      };
+    });
+  }
+
   const res = NextResponse.json({
     puzzleId: puzzle.id,
     puzzleNumber: puzzle.puzzle_number,
@@ -128,6 +166,7 @@ export async function GET(req: NextRequest) {
       ? { results: existingRun.results, completedAt: existingRun.completed_at }
       : null,
     stats,
+    review,
   });
 
   if (isNewToken) {
