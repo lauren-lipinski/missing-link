@@ -149,6 +149,12 @@ export default function Home() {
   }
 
   useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
     async function loadDaily() {
       try {
         const res = await fetch("/api/daily", { cache: "no-store" });
@@ -450,6 +456,16 @@ export default function Home() {
 
   return (
     <main className="ml-kirlian-bg min-h-dvh text-zinc-900 flex flex-col items-center justify-center px-4 sm:px-5 py-5 sm:py-10">
+      {toastMsg && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 rounded-full bg-zinc-950/95 text-white text-xs font-medium px-4 py-2 shadow-lg border border-white/15 animate-ml-fade-up"
+        >
+          {toastMsg}
+        </div>
+      )}
+
       <div className="relative z-10 w-full max-w-lg space-y-4 sm:space-y-6">
         <header className="text-center space-y-1.5">
           {puzzle && (
@@ -851,31 +867,17 @@ export default function Home() {
             </div>
           </div>
         )}
+
+        <footer className="text-center text-xs text-zinc-400 flex items-center justify-center gap-3">
+          <Link href="/privacy" className="hover:text-zinc-700 transition">
+            Privacy Policy
+          </Link>
+          <span className="text-stone-300">•</span>
+          <Link href="/terms" className="hover:text-zinc-700 transition">
+            Terms of Use
+          </Link>
+        </footer>
       </div>
-
-      <footer className="relative z-10 mt-6 flex items-center justify-center gap-4 text-xs text-zinc-400">
-        <Link href="/privacy" className="hover:text-zinc-700 transition">
-          Privacy
-        </Link>
-        <span>•</span>
-        <Link href="/terms" className="hover:text-zinc-700 transition">
-          Terms
-        </Link>
-        <span>•</span>
-        <a href="mailto:hello@yourdomain.com" className="hover:text-zinc-700 transition">
-          Contact
-        </a>
-      </footer>
-
-      {toastMsg && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="animate-ml-fade-up fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-full bg-zinc-900 text-white text-sm font-medium px-4 py-2.5 shadow-lg border border-zinc-800 pointer-events-none"
-        >
-          {toastMsg}
-        </div>
-      )}
     </main>
   );
 }
